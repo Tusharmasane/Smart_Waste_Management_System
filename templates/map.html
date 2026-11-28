@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Live Map – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map { height: calc(100vh - 180px); min-height: 400px; border-radius: var(--radius); }
+    .map-stats { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+    .map-stat-pill {
+      display:flex; align-items:center; gap:0.4rem;
+      background:var(--bg2); border:1px solid var(--border);
+      border-radius:20px; padding:0.35rem 0.9rem; font-size:0.82rem;
+    }
+    .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  </style>
+
+<script>(function(){var t=localStorage.getItem("theme")||"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item active"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>🗺️ Live Bin Map – Nagpur</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <span class="live-dot"></span>
+        <span style="font-size:0.78rem;color:var(--text-muted);margin-left:4px">Live</span>
+        <button class="btn btn-outline btn-sm" onclick="refreshMap()">⟳ Refresh</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Stats pills -->
+      <div class="map-stats" id="map-stats">
+        <div class="map-stat-pill"><span class="dot" style="background:#3fb950"></span><span id="cnt-green">—</span> Normal</div>
+        <div class="map-stat-pill"><span class="dot" style="background:#f59e0b"></span><span id="cnt-orange">—</span> High (50–80%)</div>
+        <div class="map-stat-pill"><span class="dot" style="background:#f85149"></span><span id="cnt-red">—</span> Overflow (>80%)</div>
+        <div class="map-stat-pill">Total: <strong id="cnt-total">—</strong></div>
+      </div>
+
+      <!-- Map -->
+      <div class="card" style="overflow:visible">
+        <div id="map"></div>
+        <div class="map-legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#3fb950"></span>Normal (&lt;50%)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>High (50–80%)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#f85149"></span>Overflow (&gt;80%)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+const map = L.map("map", { zoomControl: true }).setView([21.1458, 79.0882], 12);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+  maxZoom: 19,
+}).addTo(map);
+
+let markers = [];
+
+function makeIcon(color) {
+  const c = { green: "#3fb950", orange: "#f59e0b", red: "#f85149" }[color] || "#8b949e";
+  return L.divIcon({
+    className: "",
+    html: `<div style="
+      width:16px;height:16px;border-radius:50%;
+      background:${c};border:2px solid rgba(255,255,255,0.8);
+      box-shadow:0 0 6px ${c}88;
+    "></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+    popupAnchor: [0, -10],
+  });
+}
+
+async function refreshMap() {
+  try {
+    const bins = await apiFetch("/api/map/bins");
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+
+    let green = 0, orange = 0, red = 0;
+    bins.forEach(bin => {
+      const color = bin.color;
+      if (color === "green")  green++;
+      else if (color === "orange") orange++;
+      else red++;
+
+      const m = L.marker([bin.lat, bin.lng], { icon: makeIcon(color) });
+      m.bindPopup(`
+        <div class="popup-title">${bin.code}</div>
+        <div class="popup-row">Zone: <span>${bin.zone}</span></div>
+        <div class="popup-row">Type: <span>${bin.bin_type}</span></div>
+        <div class="popup-row">Fill Level: <span style="color:${
+          bin.fill_level >= 80 ? '#f85149' : bin.fill_level >= 50 ? '#f59e0b' : '#3fb950'
+        }">${bin.fill_level}%</span></div>
+        <div class="popup-row">Capacity: <span>${bin.capacity_kg} kg</span></div>
+        <div class="popup-row">Last Reading: <span>${bin.last_reading ? bin.last_reading.slice(0,16).replace('T',' ') : '—'}</span></div>
+      `, { maxWidth: 220 });
+      m.addTo(map);
+      markers.push(m);
+    });
+
+    document.getElementById("cnt-green").textContent  = green;
+    document.getElementById("cnt-orange").textContent = orange;
+    document.getElementById("cnt-red").textContent    = red;
+    document.getElementById("cnt-total").textContent  = bins.length;
+    Toast.success(`Map refreshed – ${bins.length} bins`);
+  } catch(e) {
+    Toast.error("Failed to load map data");
+  }
+}
+
+refreshMap();
+setInterval(refreshMap, 30000);
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

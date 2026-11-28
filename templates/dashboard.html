@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item active"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <!-- ── Main ────────────────────────────────────────────────────────────── -->
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-title">
+        <h1>📊 Dashboard Overview</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <span class="live-dot"></span>
+        <span style="font-size:0.78rem;color:var(--text-muted);margin-left:4px">Live</span>
+        {% if role == 'admin' %}
+          <span class="badge badge-danger">🔴 Admin</span>
+          <button class="btn btn-outline btn-sm" id="theme-toggle" onclick="toggleTheme()">🌙 Dark</button>
+          <button class="btn btn-primary btn-sm" onclick="forceTick()">⟳ Refresh Data</button>
+        {% elif role == 'supervisor' %}
+          <span class="badge badge-warning">🟡 Supervisor</span>
+          <button class="btn btn-outline btn-sm" id="theme-toggle" onclick="toggleTheme()">🌙 Dark</button>
+          <button class="btn btn-outline btn-sm" onclick="forceTick()">⟳ Refresh</button>
+        {% else %}
+          <span class="badge badge-success">🟢 Viewer</span>
+          <button class="btn btn-outline btn-sm" id="theme-toggle" onclick="toggleTheme()">🌙 Dark</button>
+          <span style="font-size:0.75rem;color:var(--success);border:1px solid var(--success);padding:3px 10px;border-radius:6px;font-weight:600;">👁️ Read-Only</span>
+        {% endif %}
+        <button class="btn btn-outline btn-sm" onclick="downloadCsv('/api/export/bins','bins_export.csv')">⬇ Export</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- KPI Cards -->
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card" style="--kpi-color:var(--primary)">
+          <div class="kpi-icon">🗑️</div>
+          <div class="kpi-label">Total Bins</div>
+          <div class="kpi-value" id="kpi-total">—</div>
+          <div class="kpi-sub">Across 5 zones</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--danger)">
+          <div class="kpi-icon">⚠️</div>
+          <div class="kpi-label">Overflow Bins</div>
+          <div class="kpi-value" id="kpi-overflow">—</div>
+          <div class="kpi-sub" id="kpi-critical-sub">—</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--warning)">
+          <div class="kpi-icon">📊</div>
+          <div class="kpi-label">Avg Fill Level</div>
+          <div class="kpi-value" id="kpi-avg-fill">—</div>
+          <div class="kpi-sub">City-wide average</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--success)">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-label">Efficiency</div>
+          <div class="kpi-value" id="kpi-efficiency">—</div>
+          <div class="kpi-sub">Bins below threshold</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--danger)">
+          <div class="kpi-icon">🔔</div>
+          <div class="kpi-label">Open Alerts</div>
+          <div class="kpi-value" id="kpi-alerts">—</div>
+          <div class="kpi-sub">Pending resolution</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--info)">
+          <div class="kpi-icon">🚛</div>
+          <div class="kpi-label">Today's Collections</div>
+          <div class="kpi-value" id="kpi-today-col">—</div>
+          <div class="kpi-sub" id="kpi-today-kg">—</div>
+        </div>
+      </div>
+
+      <!-- Charts row -->
+      <div class="chart-grid mb-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Zone Fill Levels (Current)</h3>
+            <span class="badge badge-primary">Live</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="zone-bar-chart"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Fill Level Distribution</h3>
+            <span class="badge badge-info">Snapshot</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="donut-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent alerts table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🔔 Recent Alerts (Top 10)</h3>
+          <a href="/alerts" class="btn btn-outline btn-sm">View All →</a>
+        </div>
+        <div class="table-wrap">
+          <table id="recent-alerts-table">
+            <thead>
+              <tr>
+                <th>Bin Code</th>
+                <th>Zone</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Message</th>
+                <th>Created At</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:2rem">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<div id="toast-container"></div>
+
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+Chart.defaults.color = "#8b949e";
+Chart.defaults.borderColor = "#30363d";
+
+let zoneBarChart = null;
+let donutChart   = null;
+
+async function loadKpis() {
+  try {
+    const d = await apiFetch("/api/dashboard/kpis");
+    document.getElementById("kpi-total").textContent      = d.total_bins;
+    document.getElementById("kpi-overflow").textContent   = d.overflow_bins;
+    document.getElementById("kpi-critical-sub").textContent = `${d.critical_bins} critical (>95%)`;
+    document.getElementById("kpi-avg-fill").textContent   = d.avg_fill + "%";
+    document.getElementById("kpi-efficiency").textContent = d.efficiency_pct + "%";
+    document.getElementById("kpi-alerts").textContent     = d.open_alerts;
+    document.getElementById("kpi-today-col").textContent  = d.today_collections;
+    document.getElementById("kpi-today-kg").textContent   = d.today_kg + " kg collected";
+
+    // Donut chart data from KPI
+    const ok  = d.total_bins - d.overflow_bins;
+    const ov  = d.overflow_bins;
+    renderDonut(ok, ov);
+  } catch(e) { Toast.error("Failed to load KPIs"); }
+}
+
+async function loadZoneBar() {
+  try {
+    const d = await apiFetch("/api/charts/zone_bar");
+    if (zoneBarChart) zoneBarChart.destroy();
+    const ctx = document.getElementById("zone-bar-chart").getContext("2d");
+    zoneBarChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: d.labels,
+        datasets: [
+          {
+            label: "Avg Fill %",
+            data: d.avg_fill,
+            backgroundColor: d.avg_fill.map(v => v >= 80 ? "#f8514966" : v >= 50 ? "#f59e0b66" : "#3fb95066"),
+            borderColor:     d.avg_fill.map(v => v >= 80 ? "#f85149"   : v >= 50 ? "#f59e0b"   : "#3fb950"),
+            borderWidth: 2,
+            borderRadius: 6,
+          },
+          {
+            label: "Overflow Count",
+            data: d.overflow,
+            backgroundColor: "#58a6ff44",
+            borderColor: "#58a6ff",
+            borderWidth: 2,
+            borderRadius: 6,
+            yAxisID: "y2",
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: "top" }, tooltip: { mode: "index" } },
+        scales: {
+          y:  { beginAtZero: true, max: 100, title: { display: true, text: "Fill %" } },
+          y2: { position: "right", beginAtZero: true, title: { display: true, text: "Overflow Bins" }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  } catch(e) { Toast.error("Failed to load zone chart"); }
+}
+
+function renderDonut(ok, overflow) {
+  if (donutChart) donutChart.destroy();
+  const ctx = document.getElementById("donut-chart").getContext("2d");
+  donutChart = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: ["Normal (<80%)", "Overflow (>80%)"],
+      datasets: [{
+        data: [ok, overflow],
+        backgroundColor: ["#3fb95066", "#f8514966"],
+        borderColor:     ["#3fb950",   "#f85149"],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ${ctx.label}: ${ctx.raw} bins`
+          }
+        }
+      }
+    }
+  });
+}
+
+async function loadRecentAlerts() {
+  try {
+    const data = await apiFetch("/api/alerts?resolved=0");
+    const tbody = document.getElementById("alerts-tbody");
+    const top10 = data.slice(0, 10);
+    if (!top10.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--success);padding:1.5rem">✓ No open alerts</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = top10.map(a => `
+      <tr class="${a.fill_level > 80 ? 'row-overflow' : ''}">
+        <td class="mono">${a.bin_code}</td>
+        <td>${a.zone_name}</td>
+        <td><span class="badge badge-warning">${a.alert_type}</span></td>
+        <td class="severity-${a.severity}">${a.severity}</td>
+        <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.message}</td>
+        <td class="text-muted">${fmtDate(a.created_at)}</td>
+      </tr>`).join("");
+    makeSortable("recent-alerts-table");
+  } catch(e) { Toast.error("Failed to load alerts"); }
+}
+
+async function forceTick() {
+  try {
+    await apiFetch("/api/simulate/tick", { method: "POST" });
+    Toast.success("Data refreshed!");
+    await Promise.all([loadKpis(), loadZoneBar(), loadRecentAlerts()]);
+  } catch(e) { Toast.error("Refresh failed"); }
+}
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const btn  = document.getElementById("theme-toggle");
+  const isDark = html.getAttribute("data-theme") === "dark";
+  if (isDark) {
+    html.setAttribute("data-theme","light");
+    btn.textContent = "☀️ Light";
+  } else {
+    html.setAttribute("data-theme","dark");
+    btn.textContent = "🌙 Dark";
+  }
+  localStorage.setItem("theme", html.getAttribute("data-theme"));
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("theme") || "dark";
+  document.documentElement.setAttribute("data-theme", saved);
+  const btn = document.getElementById("theme-toggle");
+  if (btn) btn.textContent = saved === "light" ? "☀️ Light" : "🌙 Dark";
+}
+
+async function init() {
+  await Promise.all([loadKpis(), loadZoneBar(), loadRecentAlerts()]);
+  setInterval(() => Promise.all([loadKpis(), loadZoneBar(), loadRecentAlerts()]), 30000);
+}
+
+init();
+</script>
+
+<script>
+// ── Role-based UI ─────────────────────────────────────────────
+(function() {
+  const role = "{{ role }}";
+
+  // Color code role badge in sidebar
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') {
+      roleEl.style.color = '#f85149';
+      roleEl.textContent = '🔴 ADMIN';
+    } else if (role === 'supervisor') {
+      roleEl.style.color = '#f59e0b';
+      roleEl.textContent = '🟡 SUPERVISOR';
+    } else {
+      roleEl.style.color = '#3fb950';
+      roleEl.textContent = '🟢 VIEWER';
+    }
+  }
+
+  // Hide Refresh button for viewers
+  if (role === 'viewer') {
+    document.querySelectorAll('[onclick="forceTick()"]').forEach(el => el.remove());
+    document.querySelectorAll('[onclick*="simulate"]').forEach(el => el.remove());
+
+    // Add read-only banner
+    const topbar = document.querySelector('.topbar');
+    if (topbar) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only Mode';
+      topbar.querySelector('.topbar-actions').prepend(banner);
+    }
+  }
+
+  // Show role-specific welcome message
+  const titleEl = document.querySelector('.topbar-title p');
+  if (titleEl) {
+    const roleLabels = { admin: 'Administrator Access', supervisor: 'Supervisor Access', viewer: 'View-Only Access' };
+    titleEl.innerHTML = titleEl.innerHTML + ' &nbsp;|&nbsp; <span style="color:var(--primary)">' + (roleLabels[role]||role) + '</span>';
+  }
+})();
+</script>
+
+</body>
+</html>

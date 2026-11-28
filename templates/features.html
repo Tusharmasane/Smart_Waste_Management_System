@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Advanced Features – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .feature-tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:1.5rem; flex-wrap:wrap; }
+    .feature-tab {
+      padding:0.65rem 1.1rem; border:none; background:none;
+      color:var(--text-muted); font-family:var(--font); font-size:0.88rem;
+      font-weight:600; cursor:pointer; border-bottom:2px solid transparent;
+      margin-bottom:-1px; transition:all 0.2s;
+    }
+    .feature-tab:hover { color:var(--text); }
+    .feature-tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .feature-panel { display:none; }
+    .feature-panel.active { display:block; }
+
+    /* Route Optimization */
+    .route-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    .bin-route-card {
+      display:flex; align-items:center; gap:0.8rem;
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:8px; padding:0.75rem 1rem;
+      transition:border-color 0.2s;
+    }
+    .bin-route-card:hover { border-color:var(--primary); }
+    .route-num {
+      width:32px; height:32px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-weight:700; font-size:0.9rem; flex-shrink:0;
+    }
+    .route-info { flex:1; }
+    .route-bin-code { font-family:var(--mono); font-weight:700; font-size:0.9rem; }
+    .route-detail { font-size:0.75rem; color:var(--text-muted); margin-top:2px; }
+    .route-fill { font-family:var(--mono); font-weight:700; }
+
+    /* Cost Calculator */
+    .cost-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+    .cost-input-group { margin-bottom:1rem; }
+    .cost-input-group label { display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:0.35rem; font-weight:600; }
+    .cost-input {
+      width:100%; padding:0.6rem 0.9rem;
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:8px; color:var(--text);
+      font-family:var(--mono); font-size:0.95rem;
+      transition:border-color 0.2s;
+    }
+    .cost-input:focus { outline:none; border-color:var(--primary); }
+    .cost-result-card {
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:10px; padding:1rem 1.2rem;
+      margin-bottom:0.75rem;
+    }
+    .cost-result-label { font-size:0.75rem; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:0.06em; }
+    .cost-result-value { font-size:1.6rem; font-weight:700; font-family:var(--mono); margin-top:0.25rem; }
+
+    /* Email Alerts */
+    .email-log {
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:10px; padding:1rem; max-height:320px; overflow-y:auto;
+    }
+    .email-item {
+      display:flex; gap:0.75rem; align-items:flex-start;
+      padding:0.65rem 0; border-bottom:1px solid var(--border);
+    }
+    .email-item:last-child { border-bottom:none; }
+    .email-icon { font-size:1.2rem; flex-shrink:0; margin-top:2px; }
+    .email-subject { font-weight:600; font-size:0.88rem; }
+    .email-meta { font-size:0.75rem; color:var(--text-muted); margin-top:2px; }
+    .email-body { font-size:0.8rem; color:var(--text-muted); margin-top:4px; line-height:1.5; }
+
+    /* Weather */
+    .weather-card {
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:10px; padding:1.2rem;
+      text-align:center; transition:border-color 0.2s;
+    }
+    .weather-card:hover { border-color:var(--primary); }
+    .weather-icon { font-size:2.5rem; margin-bottom:0.5rem; }
+    .weather-temp { font-size:2rem; font-weight:700; font-family:var(--mono); }
+    .weather-desc { font-size:0.82rem; color:var(--text-muted); margin-top:0.25rem; }
+    .weather-impact {
+      margin-top:0.75rem; padding:0.5rem 0.75rem;
+      border-radius:6px; font-size:0.78rem; font-weight:600;
+    }
+    .impact-high { background:#f8514922; color:var(--danger); }
+    .impact-med  { background:#f59e0b22; color:var(--warning); }
+    .impact-low  { background:#3fb95022; color:var(--success); }
+
+    .weather-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+
+    /* PDF */
+    .pdf-preview {
+      background:var(--bg3); border:1px solid var(--border);
+      border-radius:10px; padding:2rem; text-align:center;
+    }
+    .pdf-stat-row { display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid var(--border); font-size:0.88rem; }
+    .pdf-stat-row:last-child { border-bottom:none; }
+  </style>
+
+<script>(function(){var t=localStorage.getItem("theme")||"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item active"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>⚡ Advanced Features</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-primary">Enterprise</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="feature-tabs">
+        <button class="feature-tab active" onclick="showPanel('pdf')">📄 PDF Report</button>
+        <button class="feature-tab" onclick="showPanel('route')">🚛 Route Optimization</button>
+        <button class="feature-tab" onclick="showPanel('email')">📧 Email Alerts</button>
+        <button class="feature-tab" onclick="showPanel('weather')">🌦️ Weather Impact</button>
+        <button class="feature-tab" onclick="showPanel('cost')">💰 Cost Calculator</button>
+        <button class="feature-tab" onclick="showPanel('iot')">📡 IoT Explained</button>
+      </div>
+
+      <!-- ── PDF Report ── -->
+      <div class="feature-panel active" id="panel-pdf">
+        <div class="two-col" style="gap:1.5rem">
+          <div>
+            <div class="card mb-2">
+              <div class="card-header"><h3>📄 Monthly Report Generator</h3></div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label class="cost-input-group" style="display:block">
+                    <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600">Select Month</span>
+                    <select id="report-month" class="cost-input" style="margin-top:0.35rem">
+                      <option value="5">May 2026</option>
+                      <option value="4">April 2026</option>
+                      <option value="3">March 2026</option>
+                      <option value="2">February 2026</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label class="cost-input-group" style="display:block">
+                    <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600">Select Zone</span>
+                    <select id="report-zone" class="cost-input" style="margin-top:0.35rem">
+                      <option value="all">All Zones</option>
+                      <option value="1">North Nagpur</option>
+                      <option value="2">South Nagpur</option>
+                      <option value="3">East Nagpur</option>
+                      <option value="4">West Nagpur</option>
+                      <option value="5">Central Nagpur</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label class="cost-input-group" style="display:block">
+                    <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600">Report Type</span>
+                    <select id="report-type" class="cost-input" style="margin-top:0.35rem">
+                      <option value="full">Full Report (KPIs + Charts + Alerts)</option>
+                      <option value="summary">Executive Summary</option>
+                      <option value="alerts">Alerts Only</option>
+                      <option value="collection">Collection Log Only</option>
+                    </select>
+                  </label>
+                </div>
+                <button class="btn btn-primary w-100" onclick="generatePdfReport()" style="margin-top:0.5rem">
+                  📄 Generate & Download PDF
+                </button>
+                <button class="btn btn-outline w-100" onclick="previewReport()" style="margin-top:0.5rem">
+                  👁️ Preview Report
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="pdf-preview-card">
+            <div class="card-header"><h3>Preview</h3><span class="badge badge-info">Sample</span></div>
+            <div class="card-body">
+              <div class="pdf-preview" id="pdf-preview-content">
+                <div style="font-size:2rem;margin-bottom:1rem">📄</div>
+                <p style="color:var(--text-muted);font-size:0.88rem">Click "Preview Report" to see a sample of the PDF content</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Route Optimization ── -->
+      <div class="feature-panel" id="panel-route">
+        <div class="card mb-2">
+          <div class="card-header">
+            <h3>🚛 Optimized Collection Route</h3>
+            <div style="display:flex;gap:0.5rem;align-items:center">
+              <select id="vehicle-select" class="form-control" style="width:auto;padding:0.3rem 0.6rem;font-size:0.82rem">
+                <option>NMC-TRK-01</option>
+                <option>NMC-TRK-02</option>
+                <option>NMC-TRK-03</option>
+                <option>NMC-TRK-04</option>
+                <option>NMC-TRK-05</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="optimizeRoute()">⚡ Optimize</button>
+              <button class="btn btn-outline btn-sm" onclick="downloadCsv('/api/export/route','route_plan.csv')">⬇ Export</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div style="display:flex;gap:1rem;margin-bottom:1rem;flex-wrap:wrap">
+              <div class="kpi-card" style="--kpi-color:var(--danger);flex:1;min-width:130px;padding:0.8rem">
+                <div class="kpi-label">Critical Bins</div>
+                <div class="kpi-value" id="r-critical" style="font-size:1.5rem">—</div>
+                <div class="kpi-sub">fill &gt; 80%</div>
+              </div>
+              <div class="kpi-card" style="--kpi-color:var(--warning);flex:1;min-width:130px;padding:0.8rem">
+                <div class="kpi-label">High Priority</div>
+                <div class="kpi-value" id="r-high" style="font-size:1.5rem">—</div>
+                <div class="kpi-sub">fill 50–80%</div>
+              </div>
+              <div class="kpi-card" style="--kpi-color:var(--success);flex:1;min-width:130px;padding:0.8rem">
+                <div class="kpi-label">Normal Bins</div>
+                <div class="kpi-value" id="r-normal" style="font-size:1.5rem">—</div>
+                <div class="kpi-sub">fill &lt; 50%</div>
+              </div>
+              <div class="kpi-card" style="--kpi-color:var(--primary);flex:1;min-width:130px;padding:0.8rem">
+                <div class="kpi-label">Est. Distance</div>
+                <div class="kpi-value" id="r-dist" style="font-size:1.5rem">—</div>
+                <div class="kpi-sub">km today</div>
+              </div>
+            </div>
+
+            <div style="margin-bottom:0.75rem;font-size:0.82rem;color:var(--text-muted)">
+              🔴 Critical first → 🟡 High next → 🟢 Normal last &nbsp;|&nbsp; Sorted by fill level (highest first)
+            </div>
+            <div class="route-grid" id="route-list">
+              <div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted)">
+                Click "⚡ Optimize" to generate the route
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>📊 Fill Level Priority Chart</h3></div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="route-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Email Alerts ── -->
+      <div class="feature-panel" id="panel-email">
+        <div class="two-col" style="gap:1.5rem">
+          <div>
+            <div class="card mb-2">
+              <div class="card-header"><h3>📧 Email Alert Settings</h3></div>
+              <div class="card-body">
+                <div class="cost-input-group">
+                  <label>Recipient Email</label>
+                  <input class="cost-input" id="email-to" value="supervisor@nagpur.gov.in" type="email"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Alert Threshold (%)</label>
+                  <input class="cost-input" id="email-threshold" value="80" type="number" min="50" max="100"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Alert Frequency</label>
+                  <select class="cost-input" id="email-freq">
+                    <option>Immediately when triggered</option>
+                    <option>Every 30 minutes</option>
+                    <option>Hourly digest</option>
+                    <option>Daily summary</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:0.5rem;margin-top:1rem">
+                  <button class="btn btn-primary" style="flex:1" onclick="simulateEmail()">📤 Send Test Alert</button>
+                  <button class="btn btn-outline" style="flex:1" onclick="sendOverflowAlerts()">🔔 Send All Overflow</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>📊 Alert Statistics</h3></div>
+              <div class="card-body">
+                <div class="pdf-stat-row"><span>Total Alerts Sent</span><span class="mono text-primary" id="stat-sent">—</span></div>
+                <div class="pdf-stat-row"><span>Critical Alerts</span><span class="mono text-danger" id="stat-critical">—</span></div>
+                <div class="pdf-stat-row"><span>Resolved</span><span class="mono text-success" id="stat-resolved">—</span></div>
+                <div class="pdf-stat-row"><span>Avg Response Time</span><span class="mono text-warning" id="stat-response">—</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>📬 Simulated Email Log</h3>
+              <button class="btn btn-outline btn-sm" onclick="clearEmailLog()">🗑 Clear</button>
+            </div>
+            <div class="card-body" style="padding:0.75rem">
+              <div class="email-log" id="email-log">
+                <div style="text-align:center;padding:2rem;color:var(--text-muted)">
+                  No emails sent yet. Click "Send Test Alert" to simulate.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Weather ── -->
+      <div class="feature-panel" id="panel-weather">
+        <div class="card mb-2">
+          <div class="card-header">
+            <h3>🌦️ Weather Impact on Waste Collection</h3>
+            <button class="btn btn-outline btn-sm" onclick="loadWeather()">⟳ Refresh</button>
+          </div>
+          <div class="card-body">
+            <div class="weather-grid" id="weather-grid">
+              <div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted)"><div class="spinner"></div></div>
+            </div>
+
+            <div class="card" style="margin-top:1rem">
+              <div class="card-header"><h3>📈 Weather vs Fill Level Correlation</h3></div>
+              <div class="card-body">
+                <div class="chart-wrap"><canvas id="weather-chart"></canvas></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:1rem">
+              <div class="card-header"><h3>💡 Weather-Based Recommendations</h3></div>
+              <div class="card-body" id="weather-recommendations">
+                Loading…
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Cost Calculator ── -->
+      <div class="feature-panel" id="panel-cost">
+        <div class="cost-grid">
+          <div>
+            <div class="card mb-2">
+              <div class="card-header"><h3>💰 Input Parameters</h3></div>
+              <div class="card-body">
+                <div class="cost-input-group">
+                  <label>Fuel Price (₹/litre)</label>
+                  <input class="cost-input" id="c-fuel-price" value="95" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Fuel Efficiency (km/litre)</label>
+                  <input class="cost-input" id="c-fuel-eff" value="8" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Avg km per Collection Trip</label>
+                  <input class="cost-input" id="c-km" value="45" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Driver Salary (₹/day)</label>
+                  <input class="cost-input" id="c-salary" value="800" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Vehicles Active per Day</label>
+                  <input class="cost-input" id="c-vehicles" value="5" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Working Days per Month</label>
+                  <input class="cost-input" id="c-days" value="26" type="number" oninput="calcCost()"/>
+                </div>
+                <div class="cost-input-group">
+                  <label>Vehicle Maintenance (₹/month)</label>
+                  <input class="cost-input" id="c-maint" value="15000" type="number" oninput="calcCost()"/>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card mb-2">
+              <div class="card-header"><h3>📊 Cost Breakdown</h3></div>
+              <div class="card-body">
+                <div class="cost-result-card" style="--kpi-color:var(--warning)">
+                  <div class="cost-result-label">Daily Fuel Cost</div>
+                  <div class="cost-result-value text-warning" id="res-fuel-day">₹ —</div>
+                </div>
+                <div class="cost-result-card">
+                  <div class="cost-result-label">Daily Driver Cost</div>
+                  <div class="cost-result-value text-info" id="res-salary-day">₹ —</div>
+                </div>
+                <div class="cost-result-card">
+                  <div class="cost-result-label">Monthly Fuel Cost</div>
+                  <div class="cost-result-value text-warning" id="res-fuel-month">₹ —</div>
+                </div>
+                <div class="cost-result-card">
+                  <div class="cost-result-label">Monthly Salary Cost</div>
+                  <div class="cost-result-value text-info" id="res-salary-month">₹ —</div>
+                </div>
+                <div class="cost-result-card">
+                  <div class="cost-result-label">Maintenance Cost</div>
+                  <div class="cost-result-value text-muted" id="res-maint">₹ —</div>
+                </div>
+                <div class="cost-result-card" style="border-color:var(--primary)">
+                  <div class="cost-result-label">💰 TOTAL MONTHLY COST</div>
+                  <div class="cost-result-value text-primary" id="res-total">₹ —</div>
+                </div>
+                <div class="cost-result-card" style="border-color:var(--success)">
+                  <div class="cost-result-label">✅ Savings with Smart Routing (20%)</div>
+                  <div class="cost-result-value text-success" id="res-savings">₹ —</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>📈 Cost Distribution</h3></div>
+              <div class="card-body">
+                <div class="chart-wrap" style="height:220px"><canvas id="cost-chart"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── IoT Explained ── -->
+      <div class="feature-panel" id="panel-iot">
+        <div class="two-col" style="gap:1.5rem">
+          <div class="card">
+            <div class="card-header"><h3>📡 How IoT Tracking Works</h3></div>
+            <div class="card-body">
+              <div style="font-family:var(--mono);font-size:0.82rem;line-height:2;color:var(--text-muted)">
+                <div style="color:var(--primary);font-weight:700;font-size:0.95rem;margin-bottom:1rem">Real Hardware Setup (per bin)</div>
+
+                <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:1rem">
+                  <div style="color:var(--text);font-weight:700;margin-bottom:0.5rem">📦 IoT Device Components:</div>
+                  <div>• <span style="color:var(--warning)">Ultrasonic Sensor</span> — fill level measure karta hai</div>
+                  <div>• <span style="color:var(--info)">GPS Module (NEO-6M)</span> — exact location</div>
+                  <div>• <span style="color:var(--success)">ESP8266 / Raspberry Pi</span> — brain of device</div>
+                  <div>• <span style="color:var(--danger)">Temperature Sensor</span> — fire/heat detection</div>
+                  <div>• <span style="color:var(--primary)">GSM Module (SIM800)</span> — internet se connect</div>
+                  <div>• <span style="color:var(--text-muted)">Solar Panel + Battery</span> — power supply</div>
+                </div>
+
+                <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:1rem">
+                  <div style="color:var(--text);font-weight:700;margin-bottom:0.5rem">🔄 Data Flow:</div>
+                  <div style="color:var(--success)">Sensor</div>
+                  <div style="padding-left:1rem">↓ (reading every 30 sec)</div>
+                  <div style="color:var(--warning)">ESP8266 / Pi</div>
+                  <div style="padding-left:1rem">↓ (WiFi/GSM se bhejta hai)</div>
+                  <div style="color:var(--info)">Flask API Server</div>
+                  <div style="padding-left:1rem">↓ (SQLite mein store)</div>
+                  <div style="color:var(--primary)">Dashboard (Browser)</div>
+                </div>
+
+                <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:1rem">
+                  <div style="color:var(--text);font-weight:700;margin-bottom:0.5rem">💡 Hamare Project Mein:</div>
+                  <div>Hardware → <span style="color:var(--primary)">simulator.py</span></div>
+                  <div>Real sensor data → <span style="color:var(--primary)">Random realistic data</span></div>
+                  <div>GSM module → <span style="color:var(--primary)">Flask localhost API</span></div>
+                  <div>Real GPS → <span style="color:var(--primary)">Nagpur coordinates</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card mb-2">
+              <div class="card-header"><h3>💰 Real Implementation Cost</h3></div>
+              <div class="card-body">
+                <table>
+                  <thead><tr><th>Component</th><th>Model</th><th>Cost</th></tr></thead>
+                  <tbody>
+                    <tr><td>Ultrasonic Sensor</td><td class="mono">HC-SR04</td><td class="mono text-success">₹50</td></tr>
+                    <tr><td>WiFi Microcontroller</td><td class="mono">ESP8266</td><td class="mono text-success">₹150</td></tr>
+                    <tr><td>GPS Module</td><td class="mono">NEO-6M</td><td class="mono text-warning">₹300</td></tr>
+                    <tr><td>Temperature Sensor</td><td class="mono">DHT22</td><td class="mono text-success">₹80</td></tr>
+                    <tr><td>GSM Module</td><td class="mono">SIM800L</td><td class="mono text-warning">₹400</td></tr>
+                    <tr><td>Solar Panel</td><td class="mono">5W Panel</td><td class="mono text-warning">₹350</td></tr>
+                    <tr><td>Battery + Housing</td><td class="mono">—</td><td class="mono text-warning">₹300</td></tr>
+                    <tr style="font-weight:700"><td>Total per Bin</td><td></td><td class="mono text-primary">~₹1,630</td></tr>
+                    <tr style="font-weight:700"><td>50 Bins Total</td><td></td><td class="mono text-danger">~₹81,500</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>🏆 Benefits vs Cost</h3></div>
+              <div class="card-body">
+                <div class="pdf-stat-row"><span>Setup Cost (50 bins)</span><span class="mono text-danger">₹81,500</span></div>
+                <div class="pdf-stat-row"><span>Monthly fuel savings (20%)</span><span class="mono text-success">~₹8,000/month</span></div>
+                <div class="pdf-stat-row"><span>Reduced overflow incidents</span><span class="mono text-success">~60% reduction</span></div>
+                <div class="pdf-stat-row"><span>Break-even point</span><span class="mono text-primary">~10 months</span></div>
+                <div class="pdf-stat-row"><span>Annual net savings</span><span class="mono text-success">~₹96,000/year</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+Chart.defaults.color = "#8b949e";
+Chart.defaults.borderColor = "#30363d";
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+function showPanel(id) {
+  document.querySelectorAll('.feature-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.feature-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'route') optimizeRoute();
+  if (id === 'weather') loadWeather();
+  if (id === 'cost') calcCost();
+  if (id === 'email') loadEmailStats();
+}
+
+// ── PDF Report ─────────────────────────────────────────────────────────────
+async function previewReport() {
+  try {
+    const kpis = await apiFetch('/api/dashboard/kpis');
+    const zones = await apiFetch('/api/zones/summary');
+    const month = document.getElementById('report-month').options[document.getElementById('report-month').selectedIndex].text;
+    const zone  = document.getElementById('report-zone').options[document.getElementById('report-zone').selectedIndex].text;
+
+    document.getElementById('pdf-preview-content').innerHTML = `
+      <div style="text-align:left;font-size:0.85rem">
+        <div style="text-align:center;border-bottom:2px solid var(--primary);padding-bottom:1rem;margin-bottom:1rem">
+          <div style="font-size:1.5rem;font-weight:700">♻️ Smart Waste Management</div>
+          <div style="color:var(--text-muted)">Nagpur Municipal Corporation</div>
+          <div style="color:var(--primary);font-weight:600;margin-top:0.3rem">${month} — ${zone}</div>
+        </div>
+        <div style="font-weight:700;color:var(--primary);margin-bottom:0.5rem">📊 Executive Summary</div>
+        <div class="pdf-stat-row"><span>Total Bins Monitored</span><span class="mono">${kpis.total_bins}</span></div>
+        <div class="pdf-stat-row"><span>Overflow Incidents</span><span class="mono text-danger">${kpis.overflow_bins}</span></div>
+        <div class="pdf-stat-row"><span>Avg Fill Level</span><span class="mono">${kpis.avg_fill}%</span></div>
+        <div class="pdf-stat-row"><span>System Efficiency</span><span class="mono text-success">${kpis.efficiency_pct}%</span></div>
+        <div class="pdf-stat-row"><span>Open Alerts</span><span class="mono text-warning">${kpis.open_alerts}</span></div>
+        <div class="pdf-stat-row"><span>Collections Today</span><span class="mono">${kpis.today_collections}</span></div>
+        <div class="pdf-stat-row"><span>Waste Collected Today</span><span class="mono">${kpis.today_kg} kg</span></div>
+        <div style="font-weight:700;color:var(--primary);margin:1rem 0 0.5rem">📍 Zone Performance</div>
+        ${zones.map(z => `<div class="pdf-stat-row"><span>${z.name}</span><span class="mono" style="color:${z.avg_fill>=80?'var(--danger)':z.avg_fill>=50?'var(--warning)':'var(--success)'}">${z.avg_fill}% avg fill</span></div>`).join('')}
+        <div style="margin-top:1rem;padding:0.75rem;background:var(--bg3);border-radius:6px;font-size:0.75rem;color:var(--text-muted)">
+          Generated: ${new Date().toLocaleString('en-IN')} | Smart Waste Management System v1.0
+        </div>
+      </div>`;
+    Toast.success('Preview generated!');
+  } catch(e) { Toast.error('Failed to generate preview'); }
+}
+
+async function generatePdfReport() {
+  Toast.info('Generating PDF… (downloading CSV as PDF alternative)');
+  await previewReport();
+  setTimeout(() => downloadCsv('/api/export/bins', 'monthly_report.csv'), 500);
+  Toast.success('Report downloaded!');
+}
+
+// ── Route Optimization ─────────────────────────────────────────────────────
+let routeChart = null;
+async function optimizeRoute() {
+  try {
+    const bins = await apiFetch('/api/map/bins');
+    const sorted = [...bins].sort((a, b) => b.fill_level - a.fill_level);
+
+    const critical = sorted.filter(b => b.fill_level > 80);
+    const high     = sorted.filter(b => b.fill_level >= 50 && b.fill_level <= 80);
+    const normal   = sorted.filter(b => b.fill_level < 50);
+    const topBins  = [...critical, ...high, ...normal].slice(0, 20);
+
+    document.getElementById('r-critical').textContent = critical.length;
+    document.getElementById('r-high').textContent     = high.length;
+    document.getElementById('r-normal').textContent   = normal.length;
+    document.getElementById('r-dist').textContent     = (topBins.length * 1.8).toFixed(1);
+
+    const vehicle = document.getElementById('vehicle-select').value;
+    const list    = document.getElementById('route-list');
+    list.innerHTML = topBins.map((b, i) => {
+      const color  = b.fill_level > 80 ? 'var(--danger)' : b.fill_level >= 50 ? 'var(--warning)' : 'var(--success)';
+      const bgCol  = b.fill_level > 80 ? '#f8514922' : b.fill_level >= 50 ? '#f59e0b22' : '#3fb95022';
+      const priority = b.fill_level > 80 ? '🔴 CRITICAL' : b.fill_level >= 50 ? '🟡 HIGH' : '🟢 NORMAL';
+      return `<div class="bin-route-card">
+        <div class="route-num" style="background:${bgCol};color:${color}">${i + 1}</div>
+        <div class="route-info">
+          <div class="route-bin-code">${b.code}</div>
+          <div class="route-detail">${b.zone} · ${b.bin_type} · ${priority}</div>
+        </div>
+        <div class="route-fill" style="color:${color}">${b.fill_level}%</div>
+      </div>`;
+    }).join('');
+
+    // Chart
+    if (routeChart) routeChart.destroy();
+    routeChart = new Chart(document.getElementById('route-chart'), {
+      type: 'bar',
+      data: {
+        labels: topBins.map(b => b.code),
+        datasets: [{
+          label: 'Fill Level %',
+          data: topBins.map(b => b.fill_level),
+          backgroundColor: topBins.map(b => b.fill_level > 80 ? '#f8514988' : b.fill_level >= 50 ? '#f59e0b88' : '#3fb95088'),
+          borderColor:     topBins.map(b => b.fill_level > 80 ? '#f85149'   : b.fill_level >= 50 ? '#f59e0b'   : '#3fb950'),
+          borderWidth: 2, borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font: { size: 9 }, maxRotation: 45 } },
+          y: { beginAtZero: true, max: 100, title: { display: true, text: 'Fill %' } }
+        }
+      }
+    });
+    Toast.success(`Route optimized for ${vehicle} — ${topBins.length} stops`);
+  } catch(e) { Toast.error('Failed to optimize route'); }
+}
+
+// ── Email Alerts ───────────────────────────────────────────────────────────
+const emailLog = [];
+
+async function loadEmailStats() {
+  try {
+    const open = await apiFetch('/api/alerts?resolved=0');
+    const res  = await apiFetch('/api/alerts?resolved=1');
+    document.getElementById('stat-sent').textContent     = open.length + res.length;
+    document.getElementById('stat-critical').textContent = open.filter(a => a.severity === 'CRITICAL').length;
+    document.getElementById('stat-resolved').textContent = res.length;
+    document.getElementById('stat-response').textContent = '~2.4 hrs';
+  } catch(e) {}
+}
+
+async function simulateEmail() {
+  const to        = document.getElementById('email-to').value || 'supervisor@nagpur.gov.in';
+  const threshold = document.getElementById('email-threshold').value || 80;
+
+  try {
+    const bins = await apiFetch('/api/map/bins');
+    const overflowBin = bins.find(b => b.fill_level > parseInt(threshold));
+    if (!overflowBin) {
+      Toast.info('No bins above threshold right now!');
+      return;
+    }
+
+    const email = {
+      to, time: new Date().toLocaleString('en-IN'),
+      subject: `🚨 ALERT: Bin ${overflowBin.code} at ${overflowBin.fill_level}% Fill`,
+      body: `Bin ${overflowBin.code} in ${overflowBin.zone} has reached ${overflowBin.fill_level}% fill level, exceeding the ${threshold}% threshold. Immediate collection is required.`,
+      type: overflowBin.fill_level >= 90 ? 'CRITICAL' : 'HIGH',
+    };
+    emailLog.unshift(email);
+    renderEmailLog();
+    Toast.success(`Test email sent to ${to}`);
+  } catch(e) { Toast.error('Failed to send email'); }
+}
+
+async function sendOverflowAlerts() {
+  const to        = document.getElementById('email-to').value;
+  const threshold = parseInt(document.getElementById('email-threshold').value || 80);
+  try {
+    const bins     = await apiFetch('/api/map/bins');
+    const overflow = bins.filter(b => b.fill_level > threshold);
+    if (!overflow.length) { Toast.info('No overflow bins!'); return; }
+
+    overflow.forEach(bin => {
+      emailLog.unshift({
+        to, time: new Date().toLocaleString('en-IN'),
+        subject: `⚠️ Bin ${bin.code} – ${bin.fill_level}% Full`,
+        body: `${bin.code} in ${bin.zone} needs collection. Fill: ${bin.fill_level}%`,
+        type: bin.fill_level >= 90 ? 'CRITICAL' : 'HIGH',
+      });
+    });
+    renderEmailLog();
+    Toast.success(`${overflow.length} alert emails sent!`);
+  } catch(e) { Toast.error('Failed'); }
+}
+
+function renderEmailLog() {
+  const el = document.getElementById('email-log');
+  if (!emailLog.length) {
+    el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-muted)">No emails sent yet.</div>';
+    return;
+  }
+  el.innerHTML = emailLog.slice(0, 15).map(e => `
+    <div class="email-item">
+      <div class="email-icon">${e.type === 'CRITICAL' ? '🚨' : '⚠️'}</div>
+      <div style="flex:1">
+        <div class="email-subject" style="color:${e.type==='CRITICAL'?'var(--danger)':'var(--warning)'}">${e.subject}</div>
+        <div class="email-meta">To: ${e.to} · ${e.time}</div>
+        <div class="email-body">${e.body}</div>
+      </div>
+    </div>`).join('');
+}
+
+function clearEmailLog() { emailLog.length = 0; renderEmailLog(); }
+
+// ── Weather Impact ─────────────────────────────────────────────────────────
+let weatherChart = null;
+function loadWeather() {
+  // Simulated Nagpur weather (May – summer peak)
+  const conditions = [
+    { day: 'Today', icon: '☀️', temp: 39, desc: 'Hot & Sunny', impact: 'high', impactText: 'HIGH impact – bins fill 30% faster in heat' },
+    { day: 'Tomorrow', icon: '⛅', temp: 37, desc: 'Partly Cloudy', impact: 'med', impactText: 'MEDIUM impact – normal collection schedule' },
+    { day: 'Wed', icon: '🌤️', temp: 38, desc: 'Mostly Sunny', impact: 'high', impactText: 'HIGH impact – recommend early morning collection' },
+    { day: 'Thu', icon: '🌦️', temp: 33, desc: 'Light Rain', impact: 'high', impactText: 'HIGH impact – rain increases organic waste decay' },
+    { day: 'Fri', icon: '🌧️', temp: 30, desc: 'Heavy Rain', impact: 'high', impactText: 'CRITICAL – bins may overflow faster, deploy extra vehicles' },
+    { day: 'Sat', icon: '⛈️', temp: 28, desc: 'Thunderstorm', impact: 'high', impactText: 'CRITICAL – flooding risk, check drainage near bins' },
+    { day: 'Sun', icon: '🌤️', temp: 32, desc: 'Clearing Up', impact: 'med', impactText: 'MEDIUM – post-storm cleanup needed' },
+  ];
+
+  const grid = document.getElementById('weather-grid');
+  grid.innerHTML = conditions.map(c => `
+    <div class="weather-card">
+      <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600">${c.day}</div>
+      <div class="weather-icon">${c.icon}</div>
+      <div class="weather-temp">${c.temp}°C</div>
+      <div class="weather-desc">${c.desc}</div>
+      <div class="weather-impact impact-${c.impact}" style="margin-top:0.75rem;font-size:0.7rem">${c.impactText}</div>
+    </div>`).join('');
+
+  if (weatherChart) weatherChart.destroy();
+  weatherChart = new Chart(document.getElementById('weather-chart'), {
+    type: 'line',
+    data: {
+      labels: conditions.map(c => c.day),
+      datasets: [
+        {
+          label: 'Temperature (°C)',
+          data: conditions.map(c => c.temp),
+          borderColor: '#f59e0b', backgroundColor: '#f59e0b22',
+          tension: 0.4, yAxisID: 'y',
+        },
+        {
+          label: 'Predicted Fill Level (%)',
+          data: conditions.map(c => c.temp > 35 ? 72 + Math.random()*10 : c.desc.includes('Rain') ? 65 + Math.random()*15 : 50 + Math.random()*15),
+          borderColor: '#ef4444', backgroundColor: '#ef444422',
+          tension: 0.4, yAxisID: 'y2',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y:  { position: 'left',  title: { display: true, text: 'Temperature (°C)' }, beginAtZero: false },
+        y2: { position: 'right', title: { display: true, text: 'Predicted Fill %' }, beginAtZero: true, max: 100, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  document.getElementById('weather-recommendations').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:0.6rem">
+      <div style="background:var(--bg3);border-left:3px solid var(--danger);border-radius:6px;padding:0.7rem 1rem;font-size:0.85rem">
+        🌡️ <strong>Heat Advisory:</strong> Temperature above 35°C accelerates organic waste decomposition. Schedule collections before 9 AM.
+      </div>
+      <div style="background:var(--bg3);border-left:3px solid var(--warning);border-radius:6px;padding:0.7rem 1rem;font-size:0.85rem">
+        🌧️ <strong>Rain Alert (Thu–Sat):</strong> Heavy rain predicted. Pre-position 2 extra vehicles in South & East Nagpur zones.
+      </div>
+      <div style="background:var(--bg3);border-left:3px solid var(--info);border-radius:6px;padding:0.7rem 1rem;font-size:0.85rem">
+        📊 <strong>ML Prediction:</strong> Based on weather patterns, expect 25% higher fill levels this week. Increase collection frequency.
+      </div>
+      <div style="background:var(--bg3);border-left:3px solid var(--success);border-radius:6px;padding:0.7rem 1rem;font-size:0.85rem">
+        ✅ <strong>Recommendation:</strong> Sunday collection can be reduced — post-storm bins will be partially emptied by municipal drains.
+      </div>
+    </div>`;
+
+  Toast.success('Weather data loaded for Nagpur');
+}
+
+// ── Cost Calculator ─────────────────────────────────────────────────────────
+let costChart = null;
+function calcCost() {
+  const fuelPrice   = parseFloat(document.getElementById('c-fuel-price').value) || 95;
+  const fuelEff     = parseFloat(document.getElementById('c-fuel-eff').value)   || 8;
+  const km          = parseFloat(document.getElementById('c-km').value)          || 45;
+  const salary      = parseFloat(document.getElementById('c-salary').value)      || 800;
+  const vehicles    = parseFloat(document.getElementById('c-vehicles').value)    || 5;
+  const days        = parseFloat(document.getElementById('c-days').value)        || 26;
+  const maint       = parseFloat(document.getElementById('c-maint').value)       || 15000;
+
+  const fuelPerTrip    = (km / fuelEff) * fuelPrice;
+  const fuelDay        = fuelPerTrip * vehicles;
+  const salaryDay      = salary * vehicles;
+  const fuelMonth      = fuelDay * days;
+  const salaryMonth    = salaryDay * days;
+  const total          = fuelMonth + salaryMonth + maint;
+  const savings        = total * 0.20;
+
+  const fmt = v => '₹ ' + Math.round(v).toLocaleString('en-IN');
+  document.getElementById('res-fuel-day').textContent    = fmt(fuelDay);
+  document.getElementById('res-salary-day').textContent  = fmt(salaryDay);
+  document.getElementById('res-fuel-month').textContent  = fmt(fuelMonth);
+  document.getElementById('res-salary-month').textContent= fmt(salaryMonth);
+  document.getElementById('res-maint').textContent       = fmt(maint);
+  document.getElementById('res-total').textContent       = fmt(total);
+  document.getElementById('res-savings').textContent     = fmt(savings) + '/month';
+
+  if (costChart) costChart.destroy();
+  costChart = new Chart(document.getElementById('cost-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Fuel', 'Driver Salary', 'Maintenance'],
+      datasets: [{
+        data: [fuelMonth, salaryMonth, maint],
+        backgroundColor: ['#f59e0b66','#58a6ff66','#8b5cf666'],
+        borderColor:     ['#f59e0b',  '#58a6ff',  '#8b5cf6'],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: ctx => ` ₹${Math.round(ctx.raw).toLocaleString('en-IN')}` } }
+      }
+    }
+  });
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+calcCost();
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

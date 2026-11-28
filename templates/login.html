@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">♻️</div>
+      <h1>Smart Waste<span>Management System · Nagpur</span></h1>
+    </div>
+    <p class="login-subtitle">Nagpur Municipal Corporation – IoT Waste Portal</p>
+
+    {% if error %}
+    <div class="login-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input class="form-control" id="username" name="username"
+               type="text" placeholder="Enter username" required autocomplete="username"/>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input class="form-control" id="password" name="password"
+               type="password" placeholder="Enter password" required autocomplete="current-password"/>
+      </div>
+      <button type="submit" class="btn-login">Sign In →</button>
+    </form>
+
+    <div class="demo-creds">
+      <p><strong>Demo Accounts</strong></p>
+      <p>Admin: <code>admin</code> / <code>admin123</code></p>
+      <p>Supervisor: <code>supervisor</code> / <code>sup123</code></p>
+      <p>Viewer: <code>viewer</code> / <code>view123</code></p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Zones – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script>(function(){var t=localStorage.getItem("theme")||"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item active"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>📍 Zone-wise Analysis</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline btn-sm" onclick="loadAll()">⟳ Refresh</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Zone stat cards -->
+      <div id="zone-cards" class="three-col mb-2">
+        <div class="zone-card" style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted)">
+          <div class="spinner"></div> Loading zones…
+        </div>
+      </div>
+
+      <!-- Bar chart -->
+      <div class="chart-grid mb-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Average Fill Level by Zone</h3>
+            <span class="badge badge-primary">Current</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="zone-avg-chart"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Overflow Bins by Zone</h3>
+            <span class="badge badge-danger">Alert</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="zone-overflow-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Zone Summary Table</h3>
+        </div>
+        <div class="table-wrap">
+          <table id="zone-table">
+            <thead>
+              <tr>
+                <th>Zone</th>
+                <th>Bins</th>
+                <th>Avg Fill</th>
+                <th>Max Fill</th>
+                <th>Overflow</th>
+                <th>Efficiency</th>
+                <th>Area (km²)</th>
+                <th>Population</th>
+              </tr>
+            </thead>
+            <tbody id="zone-tbody">
+              <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-muted)">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+Chart.defaults.color = "#8b949e";
+Chart.defaults.borderColor = "#30363d";
+
+let avgChart = null, overflowChart = null;
+
+const ZONE_COLORS = ["#06b6d4","#10b981","#f59e0b","#8b5cf6","#ef4444"];
+
+async function loadAll() {
+  try {
+    const zones = await apiFetch("/api/zones/summary");
+    renderCards(zones);
+    renderCharts(zones);
+    renderTable(zones);
+  } catch(e) { Toast.error("Failed to load zones"); }
+}
+
+function renderCards(zones) {
+  const container = document.getElementById("zone-cards");
+  container.innerHTML = zones.map((z, i) => `
+    <div class="zone-card">
+      <h3 style="color:${ZONE_COLORS[i]}">${z.name}</h3>
+      <div class="zone-stat"><span class="zone-stat-label">Bins</span><span class="zone-stat-value">${z.bin_count}</span></div>
+      <div class="zone-stat"><span class="zone-stat-label">Avg Fill</span><span class="zone-stat-value" style="color:${z.avg_fill>=80?'var(--danger)':z.avg_fill>=50?'var(--warning)':'var(--success)'}">${z.avg_fill}%</span></div>
+      <div class="zone-stat"><span class="zone-stat-label">Max Fill</span><span class="zone-stat-value">${z.max_fill}%</span></div>
+      <div class="zone-stat"><span class="zone-stat-label">Overflow</span><span class="zone-stat-value text-danger">${z.overflow_count}</span></div>
+      <div class="zone-stat"><span class="zone-stat-label">Efficiency</span><span class="zone-stat-value text-success">${z.efficiency}%</span></div>
+      <div class="zone-stat"><span class="zone-stat-label">Population</span><span class="zone-stat-value">${z.population.toLocaleString()}</span></div>
+    </div>`).join("");
+}
+
+function renderCharts(zones) {
+  const labels = zones.map(z => z.name);
+
+  if (avgChart) avgChart.destroy();
+  avgChart = new Chart(document.getElementById("zone-avg-chart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Avg Fill %",
+        data: zones.map(z => z.avg_fill),
+        backgroundColor: zones.map((z,i) => ZONE_COLORS[i] + "55"),
+        borderColor: ZONE_COLORS,
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: "Fill %" } } }
+    }
+  });
+
+  if (overflowChart) overflowChart.destroy();
+  overflowChart = new Chart(document.getElementById("zone-overflow-chart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Overflow Bins",
+        data: zones.map(z => z.overflow_count),
+        backgroundColor: "#f8514966",
+        borderColor: "#f85149",
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: "Count" } } }
+    }
+  });
+}
+
+function renderTable(zones) {
+  const tbody = document.getElementById("zone-tbody");
+  tbody.innerHTML = zones.map((z, i) => `
+    <tr>
+      <td style="color:${ZONE_COLORS[i]};font-weight:700">${z.name}</td>
+      <td>${z.bin_count}</td>
+      <td>${fillBarHtml(z.avg_fill)}</td>
+      <td class="mono">${z.max_fill}%</td>
+      <td class="text-danger">${z.overflow_count}</td>
+      <td class="text-success">${z.efficiency}%</td>
+      <td>${z.area_sqkm}</td>
+      <td>${z.population.toLocaleString()}</td>
+    </tr>`).join("");
+  makeSortable("zone-table");
+}
+
+loadAll();
+setInterval(loadAll, 30000);
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

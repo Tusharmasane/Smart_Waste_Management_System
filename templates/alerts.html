@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Alerts – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+
+<script>(function(){var t=localStorage.getItem("theme")||"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item active"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>🔔 Alert Management</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <span id="open-count" class="badge badge-danger">— open</span>
+        <button class="btn btn-outline btn-sm" onclick="loadAlerts(currentTab)">⟳ Refresh</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="tabs" id="alert-tabs">
+        <button class="tab-btn active" data-tab="open-alerts-tab" onclick="switchTab('open')">🔴 Open Alerts</button>
+        <button class="tab-btn" data-tab="resolved-alerts-tab" onclick="switchTab('resolved')">✅ Resolved</button>
+      </div>
+
+      <!-- Open Alerts -->
+      <div id="open-alerts-tab" class="tab-content active">
+        <div class="card">
+          <div class="card-header">
+            <h3>Active Alerts</h3>
+            {% if role in ['admin','supervisor'] %}
+            <span class="text-muted" style="font-size:0.8rem">Click "Resolve" to mark as resolved</span>
+            {% endif %}
+          </div>
+          <div class="table-wrap">
+            <table id="open-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Bin Code</th>
+                  <th>Zone</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Message</th>
+                  <th>Created At</th>
+                  {% if role in ['admin','supervisor'] %}<th>Action</th>{% endif %}
+                </tr>
+              </thead>
+              <tbody id="open-tbody">
+                <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-muted)"><div class="spinner"></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resolved -->
+      <div id="resolved-alerts-tab" class="tab-content">
+        <div class="card">
+          <div class="card-header"><h3>Resolved Alerts</h3></div>
+          <div class="table-wrap">
+            <table id="resolved-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Bin Code</th>
+                  <th>Zone</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Message</th>
+                  <th>Created At</th>
+                  <th>Resolved At</th>
+                </tr>
+              </thead>
+              <tbody id="resolved-tbody">
+                <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-muted)">Select "Resolved" tab to load</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+const canResolve = {{ 'true' if role in ['admin','supervisor'] else 'false' }};
+let currentTab = "open";
+
+async function loadAlerts(tab) {
+  const resolved = tab === "resolved" ? 1 : 0;
+  const tbodyId  = tab === "resolved" ? "resolved-tbody" : "open-tbody";
+  const tableId  = tab === "resolved" ? "resolved-table" : "open-table";
+  const cols     = tab === "resolved" ? 8 : (canResolve ? 8 : 7);
+
+  try {
+    const data = await apiFetch(`/api/alerts?resolved=${resolved}`);
+    const tbody = document.getElementById(tbodyId);
+
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="${cols}" style="text-align:center;padding:2rem;color:var(--success)">✓ No ${tab === 'resolved' ? 'resolved' : 'open'} alerts</td></tr>`;
+      if (tab === "open") document.getElementById("open-count").textContent = "0 open";
+      return;
+    }
+
+    if (tab === "open") {
+      document.getElementById("open-count").textContent = `${data.length} open`;
+    }
+
+    tbody.innerHTML = data.map((a, i) => {
+      const isOverflow = a.alert_type === "OVERFLOW";
+      return `<tr class="${isOverflow ? 'row-overflow' : ''}">
+        <td class="mono text-muted">${a.id}</td>
+        <td class="mono"><strong>${a.bin_code}</strong></td>
+        <td>${a.zone_name}</td>
+        <td><span class="badge badge-warning">${a.alert_type}</span></td>
+        <td>${severityBadge(a.severity)}</td>
+        <td style="max-width:300px">${a.message}</td>
+        <td class="text-muted mono" style="font-size:0.78rem">${fmtDate(a.created_at)}</td>
+        ${tab === "resolved"
+          ? `<td class="text-muted mono" style="font-size:0.78rem">${fmtDate(a.resolved_at)}</td>`
+          : (canResolve ? `<td><button class="btn btn-success btn-sm" onclick="resolveAlert(${a.id}, this)">✓ Resolve</button></td>` : "")
+        }
+      </tr>`;
+    }).join("");
+    makeSortable(tableId);
+  } catch(e) { Toast.error("Failed to load alerts"); }
+}
+
+async function resolveAlert(id, btn) {
+  btn.disabled = true;
+  btn.textContent = "…";
+  try {
+    await apiFetch(`/api/alerts/resolve/${id}`, { method: "POST" });
+    Toast.success("Alert resolved!");
+    await loadAlerts("open");
+  } catch(e) {
+    Toast.error("Failed to resolve alert");
+    btn.disabled = false;
+    btn.textContent = "✓ Resolve";
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+
+  if (tab === "open") {
+    document.querySelector('[data-tab="open-alerts-tab"]').classList.add("active");
+    document.getElementById("open-alerts-tab").classList.add("active");
+  } else {
+    document.querySelector('[data-tab="resolved-alerts-tab"]').classList.add("active");
+    document.getElementById("resolved-alerts-tab").classList.add("active");
+  }
+  loadAlerts(tab);
+}
+
+loadAlerts("open");
+setInterval(() => loadAlerts(currentTab), 30000);
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

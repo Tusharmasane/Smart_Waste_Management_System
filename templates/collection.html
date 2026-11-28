@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Collection Log – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script>(function(){var t=localStorage.getItem("theme")||"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item active"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>🚛 Collection Log</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline btn-sm" onclick="loadPage(currentPage)">⟳ Refresh</button>
+        <button class="btn btn-primary btn-sm" onclick="downloadCsv('/api/export/collection','collection_log.csv')">⬇ Export CSV</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Summary KPIs -->
+      <div class="kpi-grid mb-2" id="col-kpis" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
+        <div class="kpi-card" style="--kpi-color:var(--info)">
+          <div class="kpi-label">Total Records</div>
+          <div class="kpi-value" id="kpi-total-rec">—</div>
+          <div class="kpi-sub">All time</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--success)">
+          <div class="kpi-label">Total Collected</div>
+          <div class="kpi-value" id="kpi-total-kg" style="font-size:1.4rem">—</div>
+          <div class="kpi-sub">Kilograms (all time)</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--primary)">
+          <div class="kpi-label">Avg per Trip</div>
+          <div class="kpi-value" id="kpi-avg-kg" style="font-size:1.4rem">—</div>
+          <div class="kpi-sub">Kilograms per collection</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:var(--warning)">
+          <div class="kpi-label">Showing Page</div>
+          <div class="kpi-value" id="kpi-page-info" style="font-size:1.2rem">—</div>
+          <div class="kpi-sub">50 records per page</div>
+        </div>
+      </div>
+
+      <!-- Search/filter bar -->
+      <div class="card mb-2">
+        <div class="card-body" style="padding:0.7rem 1rem">
+          <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center">
+            <input id="search-input" class="form-control" style="width:220px;padding:0.4rem 0.7rem"
+                   placeholder="🔍 Search bin / driver / zone…" oninput="clientSearch()"/>
+            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:0.4rem">
+              Sort by:
+              <select id="sort-col" class="form-control" style="width:auto;padding:0.3rem 0.6rem;font-size:0.82rem" onchange="clientSearch()">
+                <option value="collected_at">Date</option>
+                <option value="collected_kg">Weight (kg)</option>
+                <option value="bin_code">Bin Code</option>
+                <option value="zone_name">Zone</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Collection Records</h3>
+          <span id="record-count" class="text-muted" style="font-size:0.82rem">—</span>
+        </div>
+        <div class="table-wrap">
+          <table id="col-table">
+            <thead>
+              <tr>
+                <th onclick="sortTable('id')">#</th>
+                <th onclick="sortTable('bin_code')">Bin Code</th>
+                <th onclick="sortTable('zone_name')">Zone</th>
+                <th onclick="sortTable('vehicle_id')">Vehicle</th>
+                <th onclick="sortTable('driver_name')">Driver</th>
+                <th onclick="sortTable('collected_kg')">Weight (kg)</th>
+                <th onclick="sortTable('collected_at')">Collected At</th>
+              </tr>
+            </thead>
+            <tbody id="col-tbody">
+              <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)"><div class="spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+let allRows     = [];
+let filteredRows= [];
+let currentPage = 1;
+let totalRecords= 0;
+let sortKey     = "collected_at";
+let sortAsc     = false;
+
+async function loadPage(page) {
+  currentPage = page;
+  try {
+    const d = await apiFetch(`/api/collection?page=${page}&per_page=50`);
+    allRows      = d.data;
+    totalRecords = d.total;
+    document.getElementById("kpi-total-rec").textContent = d.total.toLocaleString();
+    document.getElementById("kpi-page-info").textContent = `${page} / ${Math.ceil(d.total / 50)}`;
+
+    // Compute total kg and avg from visible rows (estimate)
+    const totalKg = allRows.reduce((s, r) => s + r.collected_kg, 0);
+    const avgKg   = totalKg / (allRows.length || 1);
+    document.getElementById("kpi-total-kg").textContent = totalKg.toFixed(0) + " kg";
+    document.getElementById("kpi-avg-kg").textContent   = avgKg.toFixed(1) + " kg";
+
+    clientSearch();
+    renderPagination(d.total, page);
+  } catch(e) { Toast.error("Failed to load collection log"); }
+}
+
+function clientSearch() {
+  const q      = document.getElementById("search-input").value.toLowerCase();
+  const col    = document.getElementById("sort-col").value;
+  filteredRows = allRows.filter(r =>
+    (r.bin_code   || "").toLowerCase().includes(q) ||
+    (r.driver_name|| "").toLowerCase().includes(q) ||
+    (r.zone_name  || "").toLowerCase().includes(q) ||
+    (r.vehicle_id || "").toLowerCase().includes(q)
+  );
+
+  filteredRows.sort((a, b) => {
+    const av = a[col] ?? ""; const bv = b[col] ?? "";
+    const an = parseFloat(av), bn = parseFloat(bv);
+    if (!isNaN(an) && !isNaN(bn)) return sortAsc ? an - bn : bn - an;
+    return sortAsc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+  });
+
+  renderRows(filteredRows);
+  document.getElementById("record-count").textContent = `${filteredRows.length} of ${allRows.length} shown`;
+}
+
+function sortTable(key) {
+  if (sortKey === key) sortAsc = !sortAsc;
+  else { sortKey = key; sortAsc = true; }
+  document.getElementById("sort-col").value = key;
+  clientSearch();
+}
+
+function renderRows(rows) {
+  const tbody = document.getElementById("col-tbody");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">No records found</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td class="mono text-muted">${r.id}</td>
+      <td class="mono"><strong>${r.bin_code}</strong></td>
+      <td>${r.zone_name}</td>
+      <td class="mono" style="font-size:0.8rem">${r.vehicle_id}</td>
+      <td>${r.driver_name}</td>
+      <td class="mono">${r.collected_kg.toFixed(1)} kg</td>
+      <td class="text-muted mono" style="font-size:0.78rem">${fmtDate(r.collected_at)}</td>
+    </tr>`).join("");
+}
+
+function renderPagination(total, current) {
+  const totalPages = Math.ceil(total / 50);
+  const el = document.getElementById("pagination");
+  if (totalPages <= 1) { el.innerHTML = ""; return; }
+
+  let html = `<button class="page-btn" onclick="loadPage(${current-1})" ${current===1?"disabled":""}>← Prev</button>`;
+  for (let p = Math.max(1,current-2); p <= Math.min(totalPages,current+2); p++) {
+    html += `<button class="page-btn ${p===current?'active':''}" onclick="loadPage(${p})">${p}</button>`;
+  }
+  html += `<button class="page-btn" onclick="loadPage(${current+1})" ${current===totalPages?"disabled":""}>Next →</button>`;
+  el.innerHTML = html;
+}
+
+loadPage(1);
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

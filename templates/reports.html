@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reports & ML – Smart Waste Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ── Light mode overrides ── */
+    [data-theme="light"] {
+      --bg:         #f0f4f8;
+      --bg2:        #ffffff;
+      --bg3:        #e8edf2;
+      --border:     #d1d9e0;
+      --text:       #1a202c;
+      --text-muted: #64748b;
+    }
+    .date-filter-bar {
+      display: flex; gap: 0.75rem; align-items: center;
+      flex-wrap: wrap; padding: 0.75rem 1.2rem;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 1.2rem;
+    }
+    .date-filter-bar label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .date-input {
+      padding: 0.4rem 0.75rem; background: var(--bg3);
+      border: 1px solid var(--border); border-radius: 6px;
+      color: var(--text); font-family: var(--mono); font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .date-input:focus { outline: none; border-color: var(--primary); }
+    .preset-btn {
+      padding: 0.3rem 0.7rem; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg3);
+      color: var(--text-muted); font-size: 0.78rem; font-family: var(--font);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .preset-btn:hover, .preset-btn.active {
+      background: var(--primary); color: #000;
+      border-color: var(--primary); font-weight: 700;
+    }
+    .filter-divider { width: 1px; height: 24px; background: var(--border); }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.78rem;
+    }
+    .forecast-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.5rem; margin-top: 1rem;
+    }
+    .forecast-card {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.7rem 0.5rem; text-align: center;
+    }
+    .forecast-card .f-date { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 0.3rem; }
+    .forecast-card .f-val  { font-size: 1.4rem; font-weight: 700; font-family: var(--mono); }
+    .model-info {
+      display: flex; gap: 1rem; flex-wrap: wrap;
+      padding: 0.8rem 1.2rem; background: var(--bg3);
+      border-top: 1px solid var(--border); font-size: 0.8rem;
+    }
+    .model-badge { color: var(--text-muted); }
+    .model-badge strong { color: var(--primary); }
+    @media(max-width:700px){ .forecast-grid{ grid-template-columns:repeat(4,1fr); } }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <div class="brand-icon">♻️</div>
+        <h2>WasteMgmt<span>Nagpur Municipal Corp</span></h2>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Main</div>
+        <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span>Dashboard</a>
+        <a href="/map"       class="nav-item"><span class="nav-icon">🗺️</span>Live Map</a>
+        <a href="/zones"     class="nav-item"><span class="nav-icon">📍</span>Zone Analysis</a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <a href="/alerts"     class="nav-item"><span class="nav-icon">🔔</span>Alerts</a>
+        <a href="/collection" class="nav-item"><span class="nav-icon">🚛</span>Collection Log</a>
+        <a href="/reports"    class="nav-item active"><span class="nav-icon">📈</span>Reports & ML</a>
+        <a href="/features"   class="nav-item"><span class="nav-icon">⚡</span>Advanced</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ user[0] | upper }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ user }}</div>
+          <div class="user-role">{{ role }}</div>
+        </div>
+        <a href="/logout" title="Logout"><button class="logout-btn">⏻ Logout</button></a>
+      </div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <h1>📈 Reports &amp; ML Forecast</h1>
+        <p id="live-clock"></p>
+      </div>
+      <div class="topbar-actions">
+        <!-- 🌙 Dark/Light Toggle -->
+        <button class="btn btn-outline btn-sm" id="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+          🌙 Dark
+        </button>
+        <select id="zone-select" class="form-control"
+          style="width:auto;padding:0.3rem 0.6rem;font-size:0.82rem"
+          onchange="applyFilter()">
+          <option value="">All Zones</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="applyFilter()">⟳ Refresh</button>
+        <button class="btn btn-primary btn-sm"
+          onclick="downloadCsv('/api/export/bins','bins_export.csv')">⬇ Export</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ── Date Range Filter Bar ── -->
+      <div class="date-filter-bar">
+        <span style="font-size:0.85rem;font-weight:700">📅 Date Range:</span>
+
+        <button class="preset-btn active" onclick="setPreset(7,this)">Last 7 Days</button>
+        <button class="preset-btn" onclick="setPreset(14,this)">14 Days</button>
+        <button class="preset-btn" onclick="setPreset(30,this)">30 Days</button>
+
+        <div class="filter-divider"></div>
+
+        <label>From
+          <input type="date" id="date-from" class="date-input" style="margin-left:0.4rem"
+            onchange="clearPreset(); applyFilter()"/>
+        </label>
+        <label>To
+          <input type="date" id="date-to" class="date-input" style="margin-left:0.4rem"
+            onchange="clearPreset(); applyFilter()"/>
+        </label>
+
+        <div class="filter-divider"></div>
+
+        <span class="stat-pill" id="range-label">📆 Last 7 days</span>
+        <span class="stat-pill" id="range-points">📊 — data points</span>
+      </div>
+
+      <!-- ── 30-day trend chart ── -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <h3>Fill Level Trend – All Zones</h3>
+          <span class="badge badge-info" id="trend-badge">Last 7 Days</span>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap" style="height:320px">
+            <canvas id="trend-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ML Forecast ── -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <h3>🤖 ML Forecast – Next 7 Days</h3>
+          <span class="badge badge-primary">Exp. Smoothing</span>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap" style="height:260px">
+            <canvas id="forecast-chart"></canvas>
+          </div>
+          <div class="forecast-grid" id="forecast-pills">
+            <div style="grid-column:1/-1;text-align:center;color:var(--text-muted)">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+        <div class="model-info" id="model-info">
+          <span class="model-badge">Algorithm: <strong>—</strong></span>
+          <span class="model-badge">Trained on: <strong>—</strong> days</span>
+          <span class="model-badge">Zone: <strong>—</strong></span>
+        </div>
+      </div>
+
+      <!-- ── Zone forecast table ── -->
+      <div class="card">
+        <div class="card-header"><h3>7-Day Forecast by Zone</h3></div>
+        <div class="table-wrap">
+          <table id="zone-forecast-table">
+            <thead>
+              <tr>
+                <th>Zone</th>
+                <th>Day 1</th><th>Day 2</th><th>Day 3</th>
+                <th>Day 4</th><th>Day 5</th><th>Day 6</th><th>Day 7</th>
+                <th>Peak</th>
+              </tr>
+            </thead>
+            <tbody id="zone-forecast-tbody">
+              <tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text-muted)">
+                <div class="spinner"></div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='main.js') }}"></script>
+<script>
+Chart.defaults.color = "#8b949e";
+Chart.defaults.borderColor = "#30363d";
+
+let trendChart = null, forecastChart = null;
+let currentDays = 7;
+
+// ════════════════════════════════════════════
+//  🌙 DARK / LIGHT MODE
+// ════════════════════════════════════════════
+function toggleTheme() {
+  const html = document.documentElement;
+  const btn  = document.getElementById('theme-toggle');
+  const isDark = html.getAttribute('data-theme') === 'dark';
+
+  if (isDark) {
+    html.setAttribute('data-theme', 'light');
+    btn.textContent = '☀️ Light';
+    // Update Chart.js colors for light mode
+    Chart.defaults.color        = "#334155";
+    Chart.defaults.borderColor  = "#cbd5e1";
+    document.body.style.background = '#f0f4f8';
+  } else {
+    html.setAttribute('data-theme', 'dark');
+    btn.textContent = '🌙 Dark';
+    Chart.defaults.color        = "#8b949e";
+    Chart.defaults.borderColor  = "#30363d";
+    document.body.style.background = '#0d1117';
+  }
+  localStorage.setItem('theme', html.getAttribute('data-theme'));
+  // Redraw charts with new colors
+  applyFilter();
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('theme-toggle');
+  if (saved === 'light') {
+    btn.textContent = '☀️ Light';
+    Chart.defaults.color       = "#334155";
+    Chart.defaults.borderColor = "#cbd5e1";
+    document.body.style.background = '#f0f4f8';
+  }
+}
+
+// ════════════════════════════════════════════
+//  📅 DATE FILTER
+// ════════════════════════════════════════════
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+function daysAgoStr(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString().split('T')[0];
+}
+
+function setPreset(days, btn) {
+  currentDays = days;
+  document.getElementById('date-from').value = daysAgoStr(days);
+  document.getElementById('date-to').value   = todayStr();
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  updateRangeLabel(days + ' days');
+  applyFilter();
+}
+
+function clearPreset() {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  currentDays = null;
+}
+
+function updateRangeLabel(text) {
+  document.getElementById('range-label').textContent = '📆 ' + text;
+  document.getElementById('trend-badge').textContent = text;
+}
+
+// ════════════════════════════════════════════
+//  POPULATE ZONE SELECT
+// ════════════════════════════════════════════
+(async () => {
+  try {
+    const zones = await apiFetch('/api/zones/summary');
+    const sel   = document.getElementById('zone-select');
+    zones.forEach(z => {
+      const opt = document.createElement('option');
+      opt.value = z.id; opt.textContent = z.name;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+})();
+
+// ════════════════════════════════════════════
+//  FILTER + RENDER TREND
+// ════════════════════════════════════════════
+async function applyFilter() {
+  const from   = document.getElementById('date-from').value;
+  const to     = document.getElementById('date-to').value;
+  const zoneId = document.getElementById('zone-select').value;
+
+  if (!from || !to) return;
+
+  // Calculate days difference for label
+  const diffDays = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+  if (!currentDays) updateRangeLabel(`${from} → ${to} (${diffDays} days)`);
+
+  try {
+    const d = await apiFetch('/api/charts/trend');
+
+    // Filter datasets by date range
+    const fromD = new Date(from), toD = new Date(to);
+    const filteredLabels = d.labels.filter(l => {
+      const dt = new Date(l);
+      return dt >= fromD && dt <= toD;
+    });
+    const idxFrom = d.labels.indexOf(filteredLabels[0]);
+    const idxTo   = d.labels.indexOf(filteredLabels[filteredLabels.length - 1]);
+
+    const filteredDatasets = d.datasets.map(ds => ({
+      ...ds,
+      data: ds.data.slice(idxFrom, idxTo + 1)
+    }));
+
+    document.getElementById('range-points').textContent =
+      `📊 ${filteredLabels.length} days × ${d.datasets.length} zones`;
+
+    renderTrendChart({ labels: filteredLabels, datasets: filteredDatasets });
+  } catch(e) { Toast.error('Failed to load trend data'); }
+
+  // ML Forecast (zone-aware)
+  try {
+    const url = '/api/ml/forecast' + (zoneId ? `?zone_id=${zoneId}` : '');
+    const f   = await apiFetch(url);
+    renderForecastChart(f);
+    renderForecastPills(f.forecast);
+    renderModelInfo(f.model_info, zoneId);
+  } catch(e) { Toast.error('Failed to load forecast'); }
+
+  loadAllZonesForecast();
+}
+
+function renderTrendChart(d) {
+  if (trendChart) trendChart.destroy();
+  const ctx = document.getElementById('trend-chart').getContext('2d');
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: d,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 10, font: { size: 10 } } },
+        y: { beginAtZero: true, max: 100, title: { display: true, text: 'Avg Fill %' } }
+      }
+    }
+  });
+}
+
+function renderForecastChart(d) {
+  if (forecastChart) forecastChart.destroy();
+  const histLabels  = d.historical.map(h => h.date);
+  const histData    = d.historical.map(h => h.value);
+  const fcastLabels = d.forecast.map(f => f.date);
+  const fcastData   = d.forecast.map(f => f.value);
+  const allLabels   = [...histLabels, ...fcastLabels];
+
+  const ctx = document.getElementById('forecast-chart').getContext('2d');
+  forecastChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: allLabels,
+      datasets: [
+        {
+          label: 'Historical',
+          data: [...histData, ...Array(fcastLabels.length).fill(null)],
+          borderColor: '#58a6ff', backgroundColor: '#58a6ff22',
+          tension: 0.4, fill: true, borderWidth: 2,
+        },
+        {
+          label: 'ML Forecast',
+          data: [...Array(histLabels.length - 1).fill(null),
+                 histData[histData.length - 1], ...fcastData],
+          borderColor: '#00d4aa', backgroundColor: '#00d4aa22',
+          borderDash: [6, 4], tension: 0.4, fill: false, borderWidth: 2,
+          pointBackgroundColor: '#00d4aa', pointRadius: 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 12, font: { size: 10 } } },
+        y: { beginAtZero: true, max: 100, title: { display: true, text: 'Fill %' } }
+      }
+    }
+  });
+}
+
+function renderForecastPills(forecast) {
+  const days  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const grid  = document.getElementById('forecast-pills');
+  grid.innerHTML = forecast.map(f => {
+    const color = f.value >= 80 ? 'var(--danger)' : f.value >= 50 ? 'var(--warning)' : 'var(--success)';
+    const d     = new Date(f.date);
+    return `<div class="forecast-card">
+      <div class="f-date">${days[d.getDay()]}<br>${f.date.slice(5)}</div>
+      <div class="f-val" style="color:${color}">${f.value}%</div>
+      <div style="height:4px;border-radius:2px;background:${color};width:${f.value}%;margin:0.4rem auto 0"></div>
+    </div>`;
+  }).join('');
+}
+
+function renderModelInfo(info, zoneId) {
+  const sel   = document.getElementById('zone-select');
+  const zname = zoneId
+    ? sel.options[sel.selectedIndex]?.text
+    : 'All Zones';
+  document.getElementById('model-info').innerHTML = `
+    <span class="model-badge">Algorithm: <strong>${info.algorithm || '—'}</strong></span>
+    <span class="model-badge">Trained on: <strong>${info.trained_on || '—'}</strong> samples</span>
+    <span class="model-badge">Zone: <strong>${zname}</strong></span>
+    <span class="model-badge">Date range: <strong>${document.getElementById('date-from').value} → ${document.getElementById('date-to').value}</strong></span>`;
+}
+
+async function loadAllZonesForecast() {
+  try {
+    const data  = await apiFetch('/api/ml/all_zones_forecast');
+    const tbody = document.getElementById('zone-forecast-tbody');
+    tbody.innerHTML = Object.entries(data).map(([name, zd]) => {
+      const vals = zd.forecast.map(f => f.value);
+      const peak = Math.max(...vals);
+      const pc   = peak >= 80 ? 'var(--danger)' : peak >= 50 ? 'var(--warning)' : 'var(--success)';
+      return `<tr>
+        <td><strong>${name}</strong></td>
+        ${vals.map(v => `<td class="mono" style="color:${v>=80?'var(--danger)':v>=50?'var(--warning)':'var(--success)'}">${v}%</td>`).join('')}
+        <td class="mono" style="color:${pc};font-weight:700">${peak}%</td>
+      </tr>`;
+    }).join('');
+    makeSortable('zone-forecast-table');
+  } catch(e) {}
+}
+
+// ── Init ──────────────────────────────────────────────────────
+function init() {
+  initTheme();
+  // Set default date range (last 7 days)
+  document.getElementById('date-from').value = daysAgoStr(7);
+  document.getElementById('date-to').value   = todayStr();
+  applyFilter();
+}
+
+init();
+</script>
+<script>
+(function() {
+  const role = "{{ role }}";
+  const roleEl = document.querySelector('.user-role');
+  if (roleEl) {
+    if (role === 'admin') { roleEl.style.color='#f85149'; roleEl.textContent='🔴 ADMIN'; }
+    else if (role === 'supervisor') { roleEl.style.color='#f59e0b'; roleEl.textContent='🟡 SUPERVISOR'; }
+    else { roleEl.style.color='#3fb950'; roleEl.textContent='🟢 VIEWER'; }
+  }
+  if (role === 'viewer') {
+    document.querySelectorAll('.btn-primary[onclick*="Tick"], .btn-outline[onclick*="forceTick"]').forEach(el => el.remove());
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:#3fb95018;border:1px solid #3fb950;border-radius:6px;padding:3px 10px;font-size:0.75rem;color:#3fb950;font-weight:600;';
+      banner.textContent = '👁️ Read-Only';
+      actions.prepend(banner);
+    }
+  }
+})();
+</script>
+</body>
+</html>

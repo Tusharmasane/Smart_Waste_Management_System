@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" font-family="Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <linearGradient id="bx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f2a2a"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>
+  </defs>
+  <rect width="1200" height="420" rx="18" fill="#0b1220"/>
+  <text x="600" y="42" text-anchor="middle" font-size="24" font-weight="700" fill="#6ee7b7">System Architecture</text>
+  <g stroke="#34d399" stroke-width="2.5" fill="none" marker-end="url(#ar)" stroke-dasharray="8 6">
+    <path d="M232 210 H292"><animate attributeName="stroke-dashoffset" values="0;-28" dur="1s" repeatCount="indefinite"/></path>
+    <path d="M512 210 H572"><animate attributeName="stroke-dashoffset" values="0;-28" dur="1s" repeatCount="indefinite"/></path>
+    <path d="M792 210 H852"><animate attributeName="stroke-dashoffset" values="0;-28" dur="1s" repeatCount="indefinite"/></path>
+    <path d="M682 270 V320"><animate attributeName="stroke-dashoffset" values="0;-28" dur="1s" repeatCount="indefinite"/></path>
+    <path d="M402 150 V100 H682 V150" marker-end="none"/>
+  </g>
+  <g stroke="#34d399" stroke-width="2" fill="url(#bx)">
+    <rect x="30" y="150" width="200" height="120" rx="14"/>
+    <rect x="294" y="150" width="216" height="120" rx="14"/>
+    <rect x="574" y="150" width="216" height="120" rx="14"/>
+    <rect x="854" y="150" width="316" height="120" rx="14"/>
+    <rect x="574" y="322" width="216" height="72" rx="14"/>
+  </g>
+  <g fill="#ecfdf5" text-anchor="middle" font-size="19" font-weight="700">
+    <text x="130" y="190">📡 IoT Simulator</text>
+    <text x="402" y="190">🗄️ SQLite DB</text>
+    <text x="682" y="190">⚙️ Flask Backend</text>
+    <text x="1012" y="190">🖥️ Web Dashboard</text>
+    <text x="682" y="364">🤖 Random Forest</text>
+  </g>
+  <g fill="#a7f3d0" text-anchor="middle" font-size="14">
+    <text x="130" y="218">new reading every 30 s</text><text x="130" y="240">fill · weight · temp</text>
+    <text x="402" y="218">zones · bins · bin_status</text><text x="402" y="240">alerts · collection_log · users</text>
+    <text x="682" y="218">auth · REST APIs</text><text x="682" y="240">roles · CSV export</text>
+    <text x="1012" y="218">Chart.js charts · Leaflet map</text><text x="1012" y="240">alerts · reports · KPIs</text>
+    <text x="682" y="386">7-day zone forecasts</text>
+  </g>
+</svg>

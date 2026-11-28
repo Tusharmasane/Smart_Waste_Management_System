@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#042f2e"/><stop offset="0.55" stop-color="#064e3b"/><stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="bin" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#6ee7b7"/>
+    </linearGradient>
+    <clipPath id="binclip"><path d="M0 0h86l-8 112H8z"/></clipPath>
+  </defs>
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <!-- drifting circles -->
+  <g fill="#34d399" opacity="0.10">
+    <circle cx="140" cy="60" r="70"><animate attributeName="cy" values="60;90;60" dur="7s" repeatCount="indefinite"/></circle>
+    <circle cx="1040" cy="250" r="100"><animate attributeName="cy" values="250;215;250" dur="9s" repeatCount="indefinite"/></circle>
+    <circle cx="620" cy="300" r="55"><animate attributeName="cx" values="620;680;620" dur="8s" repeatCount="indefinite"/></circle>
+  </g>
+  <!-- rising bubbles -->
+  <g fill="#6ee7b7">
+    <circle cx="260" cy="320" r="4" opacity="0"><animate attributeName="cy" values="320;40" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.5;0" dur="6s" repeatCount="indefinite"/></circle>
+    <circle cx="520" cy="320" r="3" opacity="0"><animate attributeName="cy" values="320;30" dur="8s" begin="1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.5;0" dur="8s" begin="1s" repeatCount="indefinite"/></circle>
+    <circle cx="880" cy="320" r="5" opacity="0"><animate attributeName="cy" values="320;50" dur="7s" begin="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.5;0" dur="7s" begin="2s" repeatCount="indefinite"/></circle>
+    <circle cx="1120" cy="320" r="3" opacity="0"><animate attributeName="cy" values="320;60" dur="9s" begin="3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.5;0" dur="9s" begin="3s" repeatCount="indefinite"/></circle>
+  </g>
+  <!-- smart bin with filling level -->
+  <g transform="translate(110 100)">
+    <rect x="-4" y="-14" width="94" height="14" rx="5" fill="#a7f3d0"/>
+    <rect x="30" y="-24" width="26" height="10" rx="4" fill="#a7f3d0"/>
+    <path d="M0 0h86l-8 112H8z" fill="#0b1f1c" stroke="#34d399" stroke-width="3"/>
+    <g clip-path="url(#binclip)">
+      <rect x="0" y="112" width="86" height="112" fill="url(#bin)">
+        <animate attributeName="y" values="112;18;18;112" keyTimes="0;0.6;0.85;1" dur="6s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <text x="43" y="66" text-anchor="middle" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#fff">♻</text>
+    <!-- sensor waves -->
+    <g fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round">
+      <path d="M100 -34 q14 -10 28 0" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite"/></path>
+      <path d="M96 -46 q18 -16 36 0" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="2s" begin=".4s" repeatCount="indefinite"/></path>
+      <path d="M92 -58 q22 -22 44 0" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="2s" begin=".8s" repeatCount="indefinite"/></path>
+    </g>
+  </g>
+  <!-- title -->
+  <g font-family="Segoe UI,Helvetica,Arial,sans-serif">
+    <text x="260" y="148" font-size="58" font-weight="800" fill="url(#g)">Smart Waste Management</text>
+    <text x="262" y="196" font-size="24" fill="#d1fae5">IoT bin monitoring · live alerts · ML fill-level forecasting</text>
+    <text x="262" y="236" font-size="18" fill="#6ee7b7" opacity="0.9">Nagpur Municipal Corporation  ·  Flask · SQLite · scikit-learn</text>
+    <rect x="262" y="256" width="0" height="4" rx="2" fill="url(#g)"><animate attributeName="width" values="0;460;460;0" keyTimes="0;.4;.8;1" dur="6s" repeatCount="indefinite"/></rect>
+  </g>
+  <!-- truck -->
+  <g transform="translate(-160 262)">
+    <animateTransform attributeName="transform" type="translate" values="-160 262;1260 262" dur="14s" repeatCount="indefinite"/>
+    <rect width="70" height="34" rx="4" fill="#10b981"/>
+    <path d="M70 8h26l16 14v12H70z" fill="#34d399"/>
+    <rect x="80" y="13" width="14" height="10" fill="#0f172a"/>
+    <circle cx="20" cy="36" r="9" fill="#0f172a" stroke="#a7f3d0" stroke-width="3"/>
+    <circle cx="92" cy="36" r="9" fill="#0f172a" stroke="#a7f3d0" stroke-width="3"/>
+  </g>
+  <line x1="0" y1="300" x2="1200" y2="300" stroke="#34d399" stroke-opacity=".35" stroke-width="2" stroke-dasharray="14 12">
+    <animate attributeName="stroke-dashoffset" values="0;-52" dur="1.5s" repeatCount="indefinite"/>
+  </line>
+</svg>

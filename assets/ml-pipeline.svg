@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" font-family="Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="1200" height="300" rx="18" fill="#0b1220"/>
+  <text x="600" y="42" text-anchor="middle" font-size="24" font-weight="700" fill="#6ee7b7">ML Forecast Pipeline</text>
+  <g stroke="#34d399" stroke-width="2" fill="#0f2a2a">
+    <rect x="30"  y="100" width="190" height="110" rx="14"/>
+    <rect x="260" y="100" width="190" height="110" rx="14"/>
+    <rect x="490" y="100" width="190" height="110" rx="14"/>
+    <rect x="720" y="100" width="190" height="110" rx="14"/>
+    <rect x="950" y="100" width="220" height="110" rx="14"/>
+  </g>
+  <g fill="#ecfdf5" text-anchor="middle" font-size="18" font-weight="700">
+    <text x="125" y="140">1 · Aggregate</text><text x="355" y="140">2 · Features</text><text x="585" y="140">3 · Scale</text><text x="815" y="140">4 · Train</text><text x="1060" y="140">5 · Forecast</text>
+  </g>
+  <g fill="#a7f3d0" text-anchor="middle" font-size="14">
+    <text x="125" y="170">daily avg fill</text><text x="125" y="190">per zone</text>
+    <text x="355" y="170">day/week/month</text><text x="355" y="190">lags 1,2,7 · rolling 3,7</text>
+    <text x="585" y="170">StandardScaler</text>
+    <text x="815" y="170">RandomForest</text><text x="815" y="190">120 trees · depth 6</text>
+    <text x="1060" y="170">next 7 days,</text><text x="1060" y="190">iterative prediction</text>
+  </g>
+  <g fill="#22d3ee">
+    <circle r="7" cy="155"><animate attributeName="cx" values="40;1160" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.05;.95;1" dur="5s" repeatCount="indefinite"/></circle>
+    <circle r="7" cy="155"><animate attributeName="cx" values="40;1160" dur="5s" begin="2.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.05;.95;1" dur="5s" begin="2.5s" repeatCount="indefinite"/></circle>
+  </g>
+  <!-- little forecast line -->
+  <polyline points="950,262 1000,250 1050,256 1100,236 1160,242" fill="none" stroke="#34d399" stroke-width="3" stroke-dasharray="300" stroke-dashoffset="300">
+    <animate attributeName="stroke-dashoffset" values="300;0;0;300" keyTimes="0;.5;.9;1" dur="5s" repeatCount="indefinite"/>
+  </polyline>
+</svg>

@@ -197,8 +197,8 @@ On first run the database is created and seeded with 30 days of readings (4 per 
 
 ```bash
 # 1️⃣ Clone
-git clone https://github.com/Tusharmasane/smart-waste.git
-cd smart-waste
+git clone https://github.com/Tusharmasane/Smart_Waste_Management_System.git
+cd Smart_Waste_Management_System
 
 # 2️⃣ (Optional) virtual environment
 python -m venv venv
